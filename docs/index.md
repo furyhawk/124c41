@@ -49,8 +49,9 @@ This portfolio explores how individual initiative and technical mastery can recl
 
 | Project | Link | Status | Description | Tech Stack |
 |---------|------|--------|-------------|-----------|
-| **LLaMA Bot** | [🔗 bot.furyhawk.lol](https://bot.furyhawk.lol/) | 🟢 Active | Multi-capability AI assistant with RAG, web search, and local knowledge base integration. Uses GROQ API + LLaMA 70B for fast inference. | Python, GROQ API, RAG |
-| **Stock Analysis Assistant** | [🔗 fin.furyhawk.lol](https://fin.furyhawk.lol/) | 🟢 Active | Financial analysis assistant for stock research and market insights powered by LLaMA 3. | Python, GROQ, LLaMA 3 |
+| **Bot** | [🔗 bot.furyhawk.lol](https://bot.furyhawk.lol/) | 🟢 Active | Multi-capability AI assistant with RAG, web search, and local knowledge base integration. Uses AI token for fast inference. | Python, AI API, RAG |
+| **Stock Analysis Assistant** | [🔗 stock.furyhawk.lol](https://stock.furyhawk.lol/) | 🟢 Active | StockBot powered by Groq: Lightning Fast AI Chatbot that Responds With Live Interactive Stock Charts, Financials, News, Screeners, and More. | Python, GROQ, Qwen3.8 |
+| **Stock Analysis Assistant** | [🔗 fin.furyhawk.lol](https://fin.furyhawk.lol/) | 🟢 Active | Financial analysis assistant for stock research and market insights powered by Qwen3.8. | Python, GROQ, Qwen3.8 |
 | **Whisper Web** | [🔗 whisper.furyhawk.lol](https://whisper.furyhawk.lol/) | 🟢 Active | Browser-native speech-to-text using OpenAI's Whisper model. No server required—processing happens client-side. | WASM, Whisper, Web |
 | **Chat** | ~~[chat.furyhawk.lol](https://chat.furyhawk.lol/)~~ | 🔴 Archived | RAG-powered conversational AI | Python, RAG |
 
