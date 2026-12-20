@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent System Design Patterns — Research Briefing</title>
+<style>
+  :root{
+    --paper:#F3EEE3;
+    --paper-2:#EAE3D4;
+    --ink:#15171C;
+    --ink-2:#3C4050;
+    --mute:#6E7280;
+    --rule:#C9C0AE;
+    --red:#C2402A;
+    --teal:#1C6B64;
+    --gold:#B4883B;
+    --mono: ui-monospace, "SFMono-Regular", "Menlo", "Consolas", monospace;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Charter", Georgia, serif;
+    --sans: "Avenir Next", "Segoe UI", "Helvetica Neue", Helvetica, sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;background:#0F1114;overflow:hidden}
+  #viewport{position:fixed;inset:0;display:grid;place-items:center}
+  #stage{width:1280px;height:720px;position:relative;transform-origin:center center;
+         background:var(--paper);box-shadow:0 30px 80px rgba(0,0,0,.55)}
+
+  .slide{
+    position:absolute;inset:0;padding:52px 72px 56px;
+    background:
+      linear-gradient(90deg, rgba(21,23,28,.035) 1px, transparent 1px) 0 0/120px 100%,
+      radial-gradient(1200px 700px at 82% -10%, #FBF8F1 0%, transparent 60%),
+      var(--paper);
+    color:var(--ink);
+    opacity:0;visibility:hidden;transform:translateY(14px);
+    transition:opacity .38s ease, transform .38s ease, visibility .38s;
+    display:flex;flex-direction:column;
+    overflow:hidden;
+  }
+  .slide.active{opacity:1;visibility:visible;transform:none}
+
+  /* shared chrome */
+  .top{display:flex;justify-content:space-between;align-items:baseline;
+       border-bottom:1.5px solid var(--ink);padding-bottom:10px;margin-bottom:22px}
+  .eyebrow{font-family:var(--mono);font-size:11.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--red);font-weight:600}
+  .eyebrow b{color:var(--ink);font-weight:600}
+  .pageno{font-family:var(--mono);font-size:11.5px;letter-spacing:.14em;color:var(--mute)}
+  .foot{position:absolute;left:72px;right:72px;bottom:24px;display:flex;justify-content:space-between;align-items:center;
+        font-family:var(--mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
+  .foot a{color:var(--mute);text-decoration:none;border-bottom:1px dotted var(--rule)}
+  .foot a:hover{color:var(--red)}
+  .ghost{position:absolute;right:56px;bottom:-34px;font-family:var(--serif);font-size:230px;line-height:1;color:rgba(21,23,28,.045);pointer-events:none;font-style:italic}
+
+  h1{font-family:var(--serif);font-weight:600;letter-spacing:-.015em;line-height:1.02}
+  h2{font-family:var(--serif);font-weight:600;font-size:38px;letter-spacing:-.01em;line-height:1.08;margin-bottom:8px}
+  .lede{font-family:var(--sans);font-size:19px;line-height:1.45;color:var(--ink-2);max-width:62ch}
+
+  /* tables */
+  table{width:100%;border-collapse:collapse;font-family:var(--sans);font-size:15.5px;line-height:1.32}
+  th{font-family:var(--mono);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;
+     text-align:left;color:var(--mute);font-weight:600;padding:0 12px 8px 0;border-bottom:1.5px solid var(--ink)}
+  td{padding:10px 12px 10px 0;border-bottom:1px solid var(--rule);vertical-align:top}
+  td:first-child{font-weight:600}
+  tr:last-child td{border-bottom:none}
+  td .sub{display:block;font-family:var(--mono);font-size:11px;color:var(--mute);letter-spacing:.04em;margin-top:3px;font-weight:400}
+
+  /* generic components */
+  .cols{display:grid;gap:26px}
+  .c2{grid-template-columns:1fr 1fr}
+  .c3{grid-template-columns:1fr 1fr 1fr}
+  .card{border:1px solid var(--rule);background:rgba(255,255,255,.42);padding:20px 22px}
+  .card .k{font-family:var(--mono);font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--red);margin-bottom:8px}
+  .card h3{font-family:var(--serif);font-size:21px;font-weight:600;margin-bottom:6px}
+  .card p{font-family:var(--sans);font-size:14.5px;line-height:1.42;color:var(--ink-2)}
+  .rule-bar{margin-top:auto;padding:16px 22px;background:var(--ink);color:var(--paper);
+            font-family:var(--serif);font-size:21px;letter-spacing:.005em}
+  .rule-bar em{color:#F0B9A4;font-style:normal}
+
+  .stat .num{font-family:var(--serif);font-size:60px;line-height:1;letter-spacing:-.02em}
+  .stat .num small{font-size:28px}
+  .stat .lab{font-family:var(--sans);font-size:13.5px;line-height:1.35;color:var(--ink-2);margin-top:8px;max-width:24ch}
+  .stat .src{font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--mute);margin-top:10px}
+
+  .step{display:flex;gap:14px;align-items:flex-start}
+  .step .n{font-family:var(--mono);font-size:11px;letter-spacing:.1em;color:var(--red);margin-top:4px;min-width:18px}
+
+  .kicker{display:inline-block;font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;
+          padding:5px 9px;border:1px solid currentColor;margin-bottom:16px}
+
+  /* title slide */
+  .title-slide{padding:64px 80px;justify-content:flex-end;
+    background:
+      radial-gradient(900px 520px at 78% 22%, #FBF7EC 0%, transparent 62%),
+      linear-gradient(90deg, rgba(21,23,28,.04) 1px, transparent 1px) 0 0/88px 100%,
+      linear-gradient(0deg, rgba(21,23,28,.04) 1px, transparent 1px) 0 0/100% 88px,
+      var(--paper)}
+  .title-slide h1{font-size:96px;max-width:15ch}
+  .title-slide h1 i{font-style:italic;color:var(--red)}
+  .title-slide .sub{margin-top:18px;max-width:52ch;font-family:var(--sans);font-size:20px;line-height:1.45;color:var(--ink-2)}
+  .title-meta{display:flex;gap:34px;margin-top:34px;font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+  .title-meta span b{display:block;color:var(--ink);font-weight:600;margin-top:4px;letter-spacing:.06em}
+  .title-rule{position:absolute;top:0;left:0;width:100%;height:10px;background:var(--red)}
+  .diag{position:absolute;top:66px;right:72px;width:300px;height:300px;opacity:.9}
+
+  /* nav */
+  #nav{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:14px;
+       font-family:var(--mono);font-size:11px;color:#9DA0A8;letter-spacing:.14em;user-select:none}
+  #nav button{background:none;border:1px solid #3A3D45;color:#C8CAD1;width:30px;height:26px;cursor:pointer;font-family:var(--mono)}
+  #nav button:hover{border-color:var(--red);color:#fff}
+  #dots{display:flex;gap:6px}
+  #dots i{width:6px;height:6px;background:#3A3D45;border-radius:50%;cursor:pointer}
+  #dots i.on{background:var(--red)}
+
+  /* utilities */
+  .flex1{flex:1}
+  .tight{line-height:1.35}
+  .muted{color:var(--mute)}
+  .red{color:var(--red)}
+  .teal{color:var(--teal)}
+  .mono{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}
+  .bignum-flow{display:flex;align-items:center;gap:18px;font-family:var(--serif);font-size:40px}
+  .arrow{color:var(--mute);font-size:28px}
+
+  /* diagram */
+  .flow{display:grid;grid-template-columns:1fr 40px 1fr 40px 1fr;align-items:stretch;gap:0}
+  .box{border:1.5px solid var(--ink);background:rgba(255,255,255,.5);padding:16px 18px;position:relative}
+  .box .k{font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--red);margin-bottom:6px}
+  .box h4{font-family:var(--serif);font-size:20px;font-weight:600;margin-bottom:5px}
+  .box p{font-family:var(--sans);font-size:12.5px;line-height:1.38;color:var(--ink-2)}
+  .conn{display:grid;place-items:center;font-size:22px;color:var(--ink)}
+  .loopnote{margin-top:12px;border-top:1px dashed var(--rule);padding-top:10px;font-family:var(--sans);font-size:13px;color:var(--ink-2)}
+  .loopnote b{font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--red)}
+
+  .verb{border-top:2px solid var(--ink);padding-top:12px}
+  .verb .v{font-family:var(--serif);font-size:30px;font-weight:600}
+  .verb .v em{font-style:italic;color:var(--red);font-size:20px}
+  .verb p{font-family:var(--sans);font-size:13.5px;line-height:1.4;color:var(--ink-2);margin-top:4px}
+
+  .barlist{margin-top:6px}
+  .barrow{margin-bottom:14px}
+  .barrow .meta{display:flex;justify-content:space-between;font-family:var(--sans);font-size:14px;margin-bottom:5px}
+  .barrow .meta b{font-family:var(--mono);font-size:13px}
+  .track{height:12px;background:var(--paper-2);border:1px solid var(--rule);position:relative}
+  .fill{height:100%;background:var(--red)}
+  .fill.t{background:var(--teal)}
+  .fill.g{background:var(--gold)}
+
+  @media print{
+    html,body{background:#fff;overflow:visible;height:auto}
+    #viewport{position:static;display:block}
+    #stage{width:1280px;height:auto;transform:none!important;box-shadow:none}
+    .slide{position:relative;inset:auto;opacity:1!important;visibility:visible!important;transform:none!important;
+           display:flex!important;height:720px;break-after:page;page-break-after:always;transition:none}
+    .slide:last-child{break-after:auto;page-break-after:auto}
+    #nav{display:none}
+    @page{size:13.333in 7.5in;margin:0}
+  }
+</style>
+</head>
+<body>
+<div id="viewport"><div id="stage">
+
+<!-- 01 · TITLE -->
+<section class="slide title-slide">
+  <div class="title-rule"></div>
+  <svg class="diag" viewBox="0 0 320 320" fill="none" aria-hidden="true">
+    <g stroke="#C2402A" stroke-width="1" opacity=".5">
+      <circle cx="230" cy="90" r="118"/>
+      <circle cx="230" cy="90" r="78" stroke-dasharray="3 5"/>
+      <circle cx="230" cy="90" r="38"/>
+    </g>
+    <g stroke="#15171C" stroke-width="1" opacity=".3">
+      <path d="M110 90 H230 V210 M230 90 L312 158 M162 30 L230 90"/>
+    </g>
+    <g fill="#15171C">
+      <circle cx="230" cy="90" r="5"/>
+      <circle cx="110" cy="90" r="3"/><circle cx="230" cy="210" r="3"/>
+      <circle cx="312" cy="158" r="3"/><circle cx="162" cy="30" r="3"/>
+    </g>
+  </svg>
+  <div class="eyebrow" style="margin-bottom:22px">Research briefing · 20 December 2026</div>
+  <h1>Agent system<br>design <i>patterns</i></h1>
+  <p class="sub">What the evidence says about workflows, agents, multi-agent systems — and the harness that makes them reliable.</p>
+  <div class="title-meta">
+    <span>Sources<b>23 cited</b></span>
+    <span>Evidence<b>12 reports · 9 papers</b></span>
+    <span>Horizon<b>2022 – 2026</b></span>
+  </div>
+  <div class="foot"><span>Agent System Design Patterns</span><a href="https://deerflow.tech" target="_blank">Created by DeerFlow</a></div>
+</section>
+
+<!-- 02 · SHORT ANSWER -->
+<section class="slide">
+  <div class="top"><span class="eyebrow">01 · <b>The short answer</b></span><span class="pageno">02 / 14</span></div>
+  <h2>Default to the least autonomy<br>that clears the bar.</h2>
+  <p class="lede">Most production systems are not “an agent”. They are workflows whose individual nodes are small, bounded agents — with a verifier at the end.</p>
+  <div class="cols c3" style="margin-top:26px">
+    <div class="card">
+      <div class="k">Rule 1</div>
+      <h3>Code owns the path</h3>
+      <p>If the steps are known, write a workflow. Nondeterminism is a cost, not a feature.</p>
+    </div>
+    <div class="card">
+      <div class="k">Rule 2</div>
+      <h3>One writer, many readers</h3>
+      <p>Parallelise research and review. Serialise anything that edits shared state.</p>
+    </div>
+    <div class="card">
+      <div class="k">Rule 3</div>
+      <h3>Verification first</h3>
+      <p>Autonomy is only as safe as the check that catches it. No oracle, no unattended run.</p>
+    </div>
+  </div>
+  <div class="rule-bar">Add autonomy in this order: <em>tools → read-only sub-agents → independent evaluator → parallel writers (last, and rarely).</em></div>
+</section>
+
+<!-- 03 · WORKFLOW VS AGENT -->
+<section class="slide">
+  <div class="top"><span class="eyebrow">02 · <b>The conceptual core</b></span><span class="pageno">03 / 14</span></div>
+  <h2>Workflow or agent: it is about who owns control flow.</h2>
+  <table style="margin-top:18px">
+    <thead><tr><th style="width:20%">Dimension</th><th style="width:40%">Workflow</th><th style="width:40%">Agent</th></tr></thead>
+    <tbody>
+      <tr><td>Control flow</td><td>Written in code; the model fills in judgements at fixed points</td><td>Chosen by the model at each step, including when to stop</td></tr>
+      <tr><td>Loop length</td><td>1–5 fixed calls</td><td>5–30 tool calls, capped — or unbounded</td></tr>
+      <tr><td>Cost &amp; latency</td><td>Predictable</td><td>Long tail; measure per task, not per call</td></tr>
+      <tr><td>Failure mode</td><td>Wrong branch; brittle when the input drifts</td><td>Goal drift, context exhaustion, runaway spend</td></tr>
+      <tr><td>Debugging</td><td>Standard software debugging</td><td>Trace inspection plus trajectory evaluation</td></tr>
+    </tbody>
+  </table>
+  <div class="rule-bar">The consensus rule: <em>start with the simplest solution; add agentic complexity only when it demonstrably helps.</em></div>
+</section>
+
+<!-- 04 · SIX LAYERS -->
+<section class="slide">
+  <div class="top"><span class="eyebrow">03 · <b>The catalogue</b></span><span class="pageno">04 / 14</span></div>
+  <h2>Six layers, from deterministic to autonomous.</h2>
+  <div class="cols c3" style="margin-top:16px;gap:14px 18px">
+    <div class="card" style="padding:15px 18px"><div class="k">Layer A</div><h3 style="font-size:19px;margin-bottom:4px">Deterministic workflows</h3><p>Chain · route · parallelise · orchestrator–workers · evaluator–optimiser</p></div>
+    <div class="card" style="padding:15px 18px"><div class="k">Layer B</div><h3 style="font-size:19px;margin-bottom:4px">Reasoning &amp; self-improvement</h3><p>ReAct · Self-Refine · Reflexion · plan-and-execute · ReWOO · Tree of Thoughts</p></div>
+    <div class="card" style="padding:15px 18px"><div class="k">Layer C</div><h3 style="font-size:19px;margin-bottom:4px">Orchestration topologies</h3><p>Single agent · handoffs · supervisor · swarm · pipeline</p></div>
+    <div class="card" style="padding:15px 18px"><div class="k">Layer D</div><h3 style="font-size:19px;margin-bottom:4px">Harness &amp; runtime</h3><p>Brain–session–sandbox · progress files · resets · clean-state commits</p></div>
+    <div class="card" style="padding:15px 18px"><div class="k">Layer E</div><h3 style="font-size:19px;margin-bottom:4px">Context engineering</h3><p>Write · select · compress · isolate · stable prefixes</p></div>
+    <div class="card" style="padding:15px 18px"><div class="k">Layer F</div><h3 style="font-size:19px;margin-bottom:4px">Verification &amp; control</h3><p>Tests · clean-context reviewer · approval gates · capability budgets</p></div>
+  </div>
+  <p class="muted" style="font-family:var(--sans);font-size:14px;margin-top:16px">A production system typically combines three to five layers. The most common shape: <span class="red">a workflow whose nodes are small agents</span>.</p>
+</section>
+
+<!-- 05 · PATTERN TRADE-OFFS -->
+<section class="slide">
+  <div class="top"><span class="eyebrow">04 · <b>The patterns</b></span><span class="pageno">05 / 14</span></div>
+  <h2>The ones that carry production.</h2>
+  <table style="margin-top:12px;font-size:14.5px">
+    <thead><tr><th style="width:24%">Pattern</th><th style="width:42%">Mechanism</th><th style="width:34%">Trade-off</th></tr></thead>
+    <tbody>
+      <tr><td>Prompt chaining</td><td>Fixed sequence of calls, each validating the last</td><td>Predictable; brittle to input drift</td></tr>
+      <tr><td>Routing</td><td>Classify, then dispatch to a specialised path</td><td>Cheap at volume; long-tail misroutes</td></tr>
+      <tr><td>Parallelisation</td><td>Split work, run concurrently, merge or vote</td><td>Speed and coverage; cost scales linearly</td></tr>
+      <tr><td>Orchestrator–workers</td><td>Lead plans; workers explore; lead synthesises</td><td>Breadth; 3–5× tokens for the same coverage</td></tr>
+      <tr><td>Evaluator–optimiser</td><td>Generate, grade against a rubric, iterate</td><td>Quality lift; evaluator drift and looping</td></tr>
+      <tr><td>ReAct loop</td><td>Think–act–observe until the stop condition</td><td>Flexible; unbounded cost without a budget</td></tr>
+      <tr><td>Self-critique family</td><td>The agent reviews and revises its own answer</td><td>Cheap small gain; weakest on hard tasks</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- 06 · TOPOLOGY BY WORKLOAD -->
+<section class="slide">
+  <div class="top"><span class="eyebrow">05 · <b>Choosing a topology</b></span><span class="pageno">06 / 14</span></div>
+  <h2>Pick the shape of the work, not the framework.</h2>
+  <table style="margin-top:14px">
+    <thead><tr><th style="width:38%">Workload</th><th style="width:30%">Best default</th><th style="width:32%">Why</th></tr></thead>
+    <tbody>
+      <tr><td>Broad, parallel research</td><td>Orchestrator–workers, read-only</td><td>Context isolation pays; results are summaries</td></tr>
+      <tr><td>Long coding, one codebase</td><td>Single agent + reviewer</td><td>Write conflicts and shared conventions</td></tr>
+      <tr><td>High-volume triage</td><td>Router / cascade</td><td>Cost and latency dominate</td></tr>
+      <tr><td>Multi-domain support</td><td>Handoffs</td><td>Domain separation, one active owner</td></tr>
+      <tr><td>Planning, analysis, one document</td><td>Single agent</td><td>Every split adds inconsistency</td></tr>
+      <tr><td>Known multi-step pipeline</td><td>Plain workflow</td><td>An agent here is an expensive if-statement</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- 07 · NUMBERS -->
+<section class="slide">
+  <div class="top"><span class="eyebrow">06 · <b>What the numbers say</b></span><span class="pageno">07 / 14</span></div>
+  <h2>Read the denominator.</h2>
+  <div class="cols" style="grid-template-columns:repeat(4,1fr);margin-top:26px;gap:30px">
+    <div class="stat">
+      <div class="num">+90.2<small>%</small></div>
+      <div class="lab">Multi-agent research vs single agent — on ~4× the token spend</div>
+      <div class="src">Anthropic, vendor eval</div>
+    </div>
+    <div class="stat">
+      <div class="num">+80.8 → −70<small>%</small></div>
+      <div class="lab">Best case (finance) to worst (planning) across 260 controlled configurations</div>
+      <div class="src">Google / MIT, arXiv:2512.08296</div>
+    </div>
+    <div class="stat">
+      <div class="num">41.8<small>%</small></div>
+      <div class="lab">Of agent failures are specification and design — before any agent speaks</div>
+      <div class="src">MAST, arXiv:2503.13657</div>
+    </div>
+    <div class="stat">
+      <div class="num">27.33<small>%</small></div>
+      <div class="lab">SWE-bench Lite at $0.34/issue — a fixed pipeline, no agent loop</div>
+      <div class="src">Agentless, arXiv:2407.01489</div>
+    </div>
+  </div>
+  <div class="rule-bar" style="margin-top:36px">Every headline gain has a price tag: <em>tokens, variance, latency — or a verifier you had to build.</em></div>
+</section>
+
+<!-- 08 · MULTI-AGENT -->
+<section class="slide">
+  <div class="top"><span class="eyebrow">07 · <b>The multi-agent question</b></span><span class="pageno">08 / 14</span></div>
+  <h2>Many eyes, one hand.</h2>
+  <div class="cols c3" style="margin-top:14px">
+    <div class="card">
+      <div class="k">Anthropic · 2025</div>
+      <h3>The case for</h3>
+      <p>Lead agent + parallel research sub-agents: +90.2% on an internal research eval. Token use alone explained ~80% of performance variance — breadth is bought with compute.</p>
+    </div>
+    <div class="card">
+      <div class="k">Cognition · 2025 → 2026</div>
+      <h3>The case against</h3>
+      <p>“Don't build multi-agents”: implicit decisions don't survive handoffs. Ten months later: a narrower class works — reviewers and helpers that never write.</p>
+    </div>
+    <div class="card">
+      <div class="k">Google / MIT · 2026</div>
+      <h3>The controlled test</h3>
+      <p>Five topologies, six benchmarks. Multi-agent wins where work decomposes; every topology loses on sequential planning. Architecture choice was predictable 87% of the time.</p>
+    </div>
+  </div>
+  <div class="rule-bar">The reconciliation: <em>parallelise reads · serialise writes · verify with a clean-context reviewer that never edits.</em></div>
+</section>
+
+<!-- 09 · HARNESS -->
+<section class="slide">
+  <div class="top"><span class="eyebrow">08 · <b>Long-running harness</b></span><span class="pageno">09 / 14</span></div>
+  <h2>Three agents, one handover file.</h2>
+  <div class="flow" style="margin-top:18px">
+    <div class="box">
+      <div class="k">Step 1</div>
+      <h4>Planner</h4>
+      <p>Expands a one-line brief into scope, features and visual direction. Sets the quality bar before work starts.</p>
+    </div>
+    <div class="conn">→</div>
+    <div class="box">
+      <div class="k">Step 2</div>
+      <h4>Generator</h4>
+      <p>Builds one sprint at a time. Negotiates a “sprint contract” with the evaluator; commits clean state.</p>
+    </div>
+    <div class="conn">→</div>
+    <div class="box">
+      <div class="k">Step 3</div>
+      <h4>Evaluator</h4>
+      <p>Fresh context, no memory of building it. Launches the app in Playwright, clicks through flows, grades against thresholds.</p>
+    </div>
+  </div>
+  <div class="loopnote"><b>Loop</b> &nbsp;Fail → feedback to the generator for the next iteration · Pass → next sprint. State lives in files (feature list, progress log, git), not in the context window.</div>
+  <div class="rule-bar" style="margin-top:18px">The generator is never the judge. <em>The evaluator reads the artefact, not the transcript.</em></div>
+</section>
+
+<!-- 10 · CONTEXT ENGINEERING -->
+<section class="slide">
+  <div class="top"><span class="eyebrow">09 · <b>Context engineering</b></span><span class="pageno">10 / 14</span></div>
+  <h2>A context window is a budget, not a bucket.</h2>
+  <div class="cols" style="grid-template-columns:repeat(4,1fr);margin-top:22px;gap:26px">
+    <div class="verb"><div class="v">Write <em>/ outside</em></div><p>Scratchpads, progress notes, to-do lists held in files so a reset is a shift change, not amnesia.</p></div>
+    <div class="verb"><div class="v">Select <em>/ JIT</em></div><p>Retrieve on demand — grep, glob, RAG — rather than pre-loading everything and paying for attention.</p></div>
+    <div class="verb"><div class="v">Compress <em>/ summarise</em></div><p>Compact the transcript or drop stale tool output. Cheap, but lossy and cumulative.</p></div>
+    <div class="verb"><div class="v">Isolate <em>/ sub-agent</em></div><p>Delegate exploration; return a 1–2k token summary from tens of thousands of tokens of search.</p></div>
+  </div>
+  <div class="cols c2" style="margin-top:28px;gap:34px">
+    <div class="card" style="border-left:3px solid var(--red)">
+      <div class="k">The caveat</div>
+      <p><b>Compaction is not a reset.</b> The model inherits its own summary — including the mistakes in it. For long tasks, a full reset plus a structured handoff proved more reliable.</p>
+    </div>
+    <div class="card" style="border-left:3px solid var(--teal)">
+      <div class="k">Why it bites</div>
+      <p><b>Context rot:</b> across 18 models, accuracy fell as input length grew — even on simple tasks. Needle-in-a-haystack benchmarks hide this.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 11 · FAILURE MODES -->
+<section class="slide">
+  <div class="top"><span class="eyebrow">10 · <b>Failure modes</b></span><span class="pageno">11 / 14</span></div>
+  <h2>Most agent failures are design failures.</h2>
+  <div class="cols c2" style="margin-top:10px;gap:44px">
+    <div>
+      <div class="mono" style="margin-bottom:12px">MAST · share of observed failures</div>
+      <div class="barlist">
+        <div class="barrow">
+          <div class="meta"><span>Specification &amp; system design</span><b>41.8%</b></div>
+          <div class="track"><div class="fill" style="width:41.8%"></div></div>
+        </div>
+        <div class="barrow">
+          <div class="meta"><span>Inter-agent misalignment</span><b>36.9%</b></div>
+          <div class="track"><div class="fill t" style="width:36.9%"></div></div>
+        </div>
+        <div class="barrow">
+          <div class="meta"><span>Verification &amp; termination</span><b>21.3%</b></div>
+          <div class="track"><div class="fill g" style="width:21.3%"></div></div>
+        </div>
+      </div>
+      <p class="muted" style="font-family:var(--sans);font-size:13px;line-height:1.4">14 modes across 3 categories, from annotated traces. Category order is stable across sources; exact shares vary by version.</p>
+    </div>
+    <div>
+      <div class="mono" style="margin-bottom:12px">Where to spend the fix</div>
+      <div class="card" style="padding:16px 20px">
+        <p style="font-size:14px;line-height:1.5">
+        <b>Single-threaded writes.</b> One owner per mutable artefact.<br>
+        <b>Clean-context reviewer.</b> Reads the diff, never the transcript.<br>
+        <b>Executable done.</b> Tests the agent may not edit.<br>
+        <b>A baseline to beat.</b> A fixed pipeline, measured on accuracy and cost.
+        </p>
+      </div>
+    </div>
+  </div>
+  <div class="rule-bar">Better role specification alone was worth <em>+9.4 points</em> in MAST. Most failures are decided before the agents speak.</div>
+</section>
+
+<!-- 12 · GUARDRAILS -->
+<section class="slide">
+  <div class="top"><span class="eyebrow">11 · <b>Control</b></span><span class="pageno">12 / 14</span></div>
+  <h2>Autonomy is a function of verification.</h2>
+  <div class="cols c2" style="margin-top:14px;gap:34px">
+    <div class="card">
+      <div class="k">Layer the controls</div>
+      <p style="line-height:1.55">Classifiers and moderation · PII filters · tool risk ratings · rules-based allow-lists · output validation · human approval on irreversible actions.</p>
+      <p style="margin-top:10px;line-height:1.45">Guardrails are defence in depth — no single one is sufficient, and none replaces a person on the actions that cannot be undone.</p>
+    </div>
+    <div class="card">
+      <div class="k">Escalate when</div>
+      <p style="line-height:1.55">The action is irreversible or high-value · confidence is low · the same failure repeats · a guardrail trips · the user asks for a person · the input is out of distribution.</p>
+      <p style="margin-top:10px;line-height:1.45">A gate that fires on everything gets rubber-stamped within days — worse than no gate, because it looks like control.</p>
+    </div>
+  </div>
+  <div class="rule-bar">Prompt injection is a permissions problem. <em>The strongest guardrail is a tool the agent does not have.</em></div>
+</section>
+
+<!-- 13 · SELECTION -->
+<section class="slide">
+  <div class="top"><span class="eyebrow">12 · <b>Selection</b></span><span class="pageno">13 / 14</span></div>
+  <h2>Stop at the first pattern that clears the bar.</h2>
+  <div class="cols c2" style="margin-top:10px;gap:14px 40px">
+    <div class="step"><div class="n">01</div><div><b style="font-family:var(--sans);font-size:15px">Output fully specified?</b><br><span style="font-family:var(--sans);font-size:13.5px;color:var(--ink-2)">Single call with a schema. No agent.</span></div></div>
+    <div class="step"><div class="n">05</div><div><b style="font-family:var(--sans);font-size:15px">Open-ended discovery?</b><br><span style="font-family:var(--sans);font-size:13.5px;color:var(--ink-2)">Single agent, tools, step budget.</span></div></div>
+    <div class="step"><div class="n">02</div><div><b style="font-family:var(--sans);font-size:15px">Known sequence?</b><br><span style="font-family:var(--sans);font-size:13.5px;color:var(--ink-2)">Prompt chain, with a validator at each boundary.</span></div></div>
+    <div class="step"><div class="n">06</div><div><b style="font-family:var(--sans);font-size:15px">Quality is judged?</b><br><span style="font-family:var(--sans);font-size:13.5px;color:var(--ink-2)">Generator plus independent evaluator, with a rubric.</span></div></div>
+    <div class="step"><div class="n">03</div><div><b style="font-family:var(--sans);font-size:15px">A taxonomy of requests?</b><br><span style="font-family:var(--sans);font-size:13.5px;color:var(--ink-2)">Router, confidence threshold, escalation for the tail.</span></div></div>
+    <div class="step"><div class="n">07</div><div><b style="font-family:var(--sans);font-size:15px">Separate domains?</b><br><span style="font-family:var(--sans);font-size:13.5px;color:var(--ink-2)">Handoffs or supervisor-as-tools, one active owner.</span></div></div>
+    <div class="step"><div class="n">04</div><div><b style="font-family:var(--sans);font-size:15px">Independent sub-tasks?</b><br><span style="font-family:var(--sans);font-size:13.5px;color:var(--ink-2)">Parallelise; orchestrator–workers only for read-heavy work.</span></div></div>
+    <div class="step"><div class="n">08</div><div><b style="font-family:var(--sans);font-size:15px">Cannot verify, high stakes?</b><br><span style="font-family:var(--sans);font-size:13.5px;color:var(--ink-2)">Human approval gate — or do not automate yet.</span></div></div>
+  </div>
+  <div class="rule-bar">If the gate fires on almost everything, <em>the task is not ready for autonomy yet.</em></div>
+</section>
+
+<!-- 14 · TAKEAWAYS -->
+<section class="slide">
+  <div class="top"><span class="eyebrow">13 · <b>Takeaways</b></span><span class="pageno">14 / 14</span></div>
+  <h2>Five things to remember.</h2>
+  <div style="margin-top:14px;display:flex;flex-direction:column;gap:13px">
+    <div class="step"><div class="n" style="font-size:13px">01</div><div style="font-family:var(--serif);font-size:22px">Code owns the path until the path is genuinely unknown.</div></div>
+    <div class="step"><div class="n" style="font-size:13px">02</div><div style="font-family:var(--serif);font-size:22px">Parallelise reads. Serialise writes. Reviewer never edits.</div></div>
+    <div class="step"><div class="n" style="font-size:13px">03</div><div style="font-family:var(--serif);font-size:22px">State lives outside the model: files, git, progress logs.</div></div>
+    <div class="step"><div class="n" style="font-size:13px">04</div><div style="font-family:var(--serif);font-size:22px">Verify against the artefact, not the agent's summary.</div></div>
+    <div class="step"><div class="n" style="font-size:13px">05</div><div style="font-family:var(--serif);font-size:22px">Autonomy is bounded by permissions — and by the oracle.</div></div>
+  </div>
+  <p class="muted" style="font-family:var(--sans);font-size:12.5px;line-height:1.45;margin-top:auto">Primary sources: Anthropic · OpenAI · Cognition · LangChain · MAST (arXiv:2503.13657) · Google/MIT (arXiv:2512.08296) · Agentless (arXiv:2407.01489). Full references in the research report.</p>
+  <div class="foot"><span>Agent System Design Patterns · 20 Dec 2026</span><a href="https://deerflow.tech" target="_blank">Created by DeerFlow</a></div>
+</section>
+</div></div>
+<div id="nav">
+  <button id="prev" aria-label="previous slide">←</button>
+  <div id="dots"></div>
+  <button id="next" aria-label="next slide">→</button>
+</div>
+<script>
+(function(){
+  var stage=document.getElementById('stage');
+  var slides=[].slice.call(document.querySelectorAll('.slide'));
+  var dots=document.getElementById('dots');
+  var i=0;
+  slides.forEach(function(s,n){
+    var d=document.createElement('i');
+    d.addEventListener('click',function(){go(n)});
+    dots.appendChild(d);
+  });
+  function go(n){
+    if(n<0||n>=slides.length)return;
+    slides[i].classList.remove('active');
+    i=n;
+    slides[i].classList.add('active');
+    [].forEach.call(dots.children,function(d,k){d.className=k===i?'on':''});
+  }
+  function fit(){
+    var s=Math.min(window.innerWidth/1280,window.innerHeight/720);
+    stage.style.transform='scale('+s+')';
+  }
+  document.getElementById('prev').addEventListener('click',function(){go(i-1)});
+  document.getElementById('next').addEventListener('click',function(){go(i+1)});
+  window.addEventListener('keydown',function(e){
+    if(e.key==='ArrowRight'||e.key===' '||e.key==='PageDown'){e.preventDefault();go(i+1)}
+    if(e.key==='ArrowLeft'||e.key==='PageUp'){e.preventDefault();go(i-1)}
+    if(e.key==='Home')go(0);
+    if(e.key==='End')go(slides.length-1);
+  });
+  window.addEventListener('resize',fit);
+  go(0);fit();
+})();
+</script>
+</body>
+</html>

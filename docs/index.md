@@ -87,6 +87,7 @@ This portfolio explores how individual initiative and technical mastery can recl
 | Project | Link | Status | Description | Tech Stack |
 |---------|------|--------|-------------|-----------|
 | **Neural Network Playground** | [🔗 GitHub Pages](https://furyhawk.github.io/playground) | 🟢 Active | Interactive visualization to understand neural networks, backpropagation, and deep learning concepts. | JavaScript, D3.js, TensorFlow.js |
+| **Agent System Design Patterns** | [🔗 Presentation](agent-system-design-patterns-presentation/index.html) | 🟢 Active | Interactive research briefing on workflows, agents, multi-agent systems, and the harness that makes them reliable. | HTML, CSS, JavaScript |
 
 ### Infrastructure
 
